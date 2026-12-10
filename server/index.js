@@ -12,7 +12,7 @@ import { askAi, geminiStatus, saveGeminiKey } from './gemini.js'
 import { blockKey, blockedKeyMinutes, keyOf, screenSignup } from './guard-ai.js'
 import { PER_MINUTE_LIMIT, consumeAdvisorQuota } from './ratelimit.js'
 import { saveSmtpPassword, sendVerificationCode, smtpStatus } from './mailer.js'
-import { StoreError, checkDatabase, usingDatabase } from './store.js'
+import { StoreError, checkDatabase, databaseMissing, usingDatabase } from './store.js'
 import { addMessage, bookingWaitSeconds, listMessages, removeMessage } from './messages.js'
 import { addAudit, listAudit } from './audit.js'
 import { addThreadMessage, createThread, getThread, listThreads } from './threads.js'
@@ -1216,7 +1216,14 @@ const host = process.env.HOST?.trim() || (isProd ? '0.0.0.0' : '127.0.0.1')
 
 app.listen(port, host, async () => {
   console.log(`Cilinic.uz → http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`)
-  console.log(`[store] ma’lumot manbasi: ${usingDatabase ? 'Turso (doimiy)' : 'lokal data/ fayllar'}`)
+  console.log(`[store] ma’lumot manbasi: ${usingDatabase ? 'Turso (doimiy)' : databaseMissing ? 'YO‘Q' : 'lokal data/ fayllar'}`)
+
+  // Render’da baza manzili bo‘lmasa, jimgina lokal faylga yozmaymiz.
+  if (databaseMissing) {
+    console.error('[store] XATO: TURSO_DATABASE_URL yo‘q.')
+    console.error('[store] Render free rejada disk vaqtinchalik — bronlar va boshqa ma’lumotlar saqlanmaydi.')
+    console.error('[store] Tuzatish: Render → Environment → TURSO_DATABASE_URL va TURSO_AUTH_TOKEN qo‘shing, keyin qayta deploy qiling.')
+  }
 
   // Baza rejimida ulanishni tekshiramiz: xato jurnalda aniq ko‘rinsin.
   // Port darhol ochiladi, tekshiruv orqa fonda ketadi.

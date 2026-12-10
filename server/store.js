@@ -4,11 +4,13 @@
 //   1) TURSO_DATABASE_URL berilgan bo‘lsa — barcha JSON hujjatlar Turso (libSQL)
 //      bazasidagi kv jadvalida saqlanadi. Render free rejada fayl tizimi
 //      vaqtinchalik bo‘lgani uchun bu rejim ishlatiladi.
-//   2) Aks holda — lokal `data/<nom>.json` fayllari (dev uchun qulay).
+//   2) Render’dan tashqarida — lokal `data/<nom>.json` fayllari (dev uchun).
 //
-// Muhim: baza rejimida xato bo‘lsa, kod jimgina lokal faylga yoki bo‘sh
-// ro‘yxatga qaytmaydi. `StoreError` tashlanadi va server jurnalida aniq
-// xabar yoziladi.
+// Render’da (RENDER muhit o‘zgaruvchisi bor) TURSO_DATABASE_URL bo‘lmasa,
+// lokal faylga jimgina yozish yo‘q: har bir o‘qish/yozish `StoreError`
+// beradi. Sababi — Render free rejada disk vaqtinchalik, fayl har deployda
+// yo‘qoladi va foydalanuvchi buni sezmay qoladi.
+
 //
 // Hujjat nomi — fayl nomi bilan bir xil: 'doctors', 'threads', 'users', ...
 
@@ -23,6 +25,11 @@ const TURSO_URL = String(process.env.TURSO_DATABASE_URL ?? '').trim()
 const TURSO_TOKEN = String(process.env.TURSO_AUTH_TOKEN ?? '').trim()
 
 export const usingDatabase = Boolean(TURSO_URL)
+
+// Render o‘z muhitida RENDER=true (va RENDER_SERVICE_ID) beradi.
+const onRender = Boolean(process.env.RENDER) || Boolean(process.env.RENDER_SERVICE_ID)
+/** Render’da baza manzili yo‘q: lokal faylga qaytish taqiqlanadi. */
+export const databaseMissing = !usingDatabase && onRender
 
 /** Baza xatosi: chaqiruvchi buni ushlab, foydalanuvchiga aniq javob beradi. */
 export class StoreError extends Error {
@@ -94,8 +101,15 @@ export function dataFile(name) {
   return path.join(DATA_DIR, `${name}.json`)
 }
 
+function missingDatabaseError() {
+  return new StoreError(
+    'TURSO_DATABASE_URL yo‘q: Render’da fayllar doimiy saqlanmaydi. Environment’ga Turso URL va token qo‘shing.',
+  )
+}
+
 /** JSON hujjatni o‘qiydi. Hujjat yo‘q bo‘lsa — `fallback`. Xato bo‘lsa — `StoreError`. */
 export async function readJson(name, fallback = null) {
+  if (databaseMissing) throw missingDatabaseError()
   if (!usingDatabase) {
     let text
     try {
@@ -131,6 +145,7 @@ export async function readJson(name, fallback = null) {
 
 /** JSON hujjatni yozadi (to‘liq almashtiriladi). Xato bo‘lsa — `StoreError`. */
 export async function writeJson(name, value) {
+  if (databaseMissing) throw missingDatabaseError()
   const text = JSON.stringify(value)
 
   if (!usingDatabase) {
