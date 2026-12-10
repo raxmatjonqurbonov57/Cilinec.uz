@@ -1,9 +1,5 @@
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const dataFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'doctors.json')
+import { readJson, writeJson } from './store.js'
 
 const SEED = [
   {
@@ -35,20 +31,20 @@ function initialsOf(name) {
 }
 
 async function save() {
-  await fs.mkdir(path.dirname(dataFile), { recursive: true })
-  await fs.writeFile(dataFile, JSON.stringify(cache, null, 2), 'utf8')
+  await writeJson('doctors', cache)
 }
 
 async function load() {
   if (cache) return cache
 
-  try {
-    const parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'))
+  const parsed = await readJson('doctors', null)
+  if (parsed === null) {
+    const seeded = SEED.map((doctor) => ({ id: crypto.randomUUID(), initials: initialsOf(doctor.name), ...doctor }))
+    await writeJson('doctors', seeded)
+    cache = seeded
+  } else {
     const list = Array.isArray(parsed) ? parsed : parsed?.doctors
     cache = Array.isArray(list) ? list.filter((item) => item?.id && item?.name) : []
-  } catch {
-    cache = SEED.map((doctor) => ({ id: crypto.randomUUID(), initials: initialsOf(doctor.name), ...doctor }))
-    await save()
   }
 
   return cache

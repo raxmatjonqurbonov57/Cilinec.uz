@@ -1,11 +1,7 @@
 // Bemor ↔ shifokor chati: AI shikoyatni yo‘nalishga ajratadi, shifokor panelda
 // javob beradi, bemor saytdagi chatda ko‘radi. Suhbatlar data/threads.json da.
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const dataFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'threads.json')
+import { readJson, writeJson } from './store.js'
 
 let cache = null
 let saving = Promise.resolve()
@@ -14,22 +10,17 @@ const clean = (value, max = 800) => String(value ?? '').replace(/\s+/g, ' ').tri
 
 async function load() {
   if (cache) return cache
-  try {
-    const parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'))
-    cache = Array.isArray(parsed?.threads) ? parsed.threads : []
-  } catch {
-    cache = []
-  }
+  const parsed = await readJson('threads', null)
+  cache = Array.isArray(parsed?.threads) ? parsed.threads : []
   return cache
 }
 
 // Ketma-ket yozish: bir vaqtda kelgan ikki xabar faylni buzmasin.
+// Bir marta xato bo‘lsa, navbat to‘xtab qolmasin — keyingi yozuv qayta urinadi.
 function save() {
-  saving = saving.then(async () => {
-    await fs.mkdir(path.dirname(dataFile), { recursive: true })
-    await fs.writeFile(dataFile, JSON.stringify({ threads: cache }, null, 2), 'utf8')
-  })
-  return saving
+  const run = saving.then(() => writeJson('threads', { threads: cache }))
+  saving = run.catch(() => {})
+  return run
 }
 
 export async function listThreads() {

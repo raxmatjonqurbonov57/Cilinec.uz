@@ -2,30 +2,20 @@
 // Xabarlar data/chat.json da saqlanadi, oxirgi 300 tasi qoladi.
 
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const dataFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'chat.json')
-const configFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'chat-config.json')
+import { readJson, writeJson } from './store.js'
 const MAX_MESSAGES = 300
 
 let configCache = null
 
 async function loadConfig() {
   if (configCache) return configCache
-  try {
-    const parsed = JSON.parse(await fs.readFile(configFile, 'utf8'))
-    configCache = { enabled: parsed?.enabled !== false }
-  } catch {
-    configCache = { enabled: true }
-  }
+  const parsed = await readJson('chat-config', null)
+  configCache = { enabled: parsed?.enabled !== false }
   return configCache
 }
 
 async function saveConfig() {
-  await fs.mkdir(path.dirname(configFile), { recursive: true })
-  await fs.writeFile(configFile, JSON.stringify(configCache, null, 2), 'utf8')
+  await writeJson('chat-config', configCache)
 }
 
 export async function isChatEnabled() {
@@ -43,20 +33,15 @@ let cache = null
 async function load() {
   if (cache) return cache
 
-  try {
-    const parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'))
-    const list = Array.isArray(parsed) ? parsed : parsed?.messages
-    cache = Array.isArray(list) ? list.filter((item) => item?.id) : []
-  } catch {
-    cache = []
-  }
+  const parsed = await readJson('chat', null)
+  const list = Array.isArray(parsed) ? parsed : parsed?.messages
+  cache = Array.isArray(list) ? list.filter((item) => item?.id) : []
 
   return cache
 }
 
 async function save() {
-  await fs.mkdir(path.dirname(dataFile), { recursive: true })
-  await fs.writeFile(dataFile, JSON.stringify({ messages: cache }, null, 2), 'utf8')
+  await writeJson('chat', { messages: cache })
 }
 
 export async function listChatMessages() {

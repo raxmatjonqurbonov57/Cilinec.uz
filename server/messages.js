@@ -1,11 +1,7 @@
 // Saytdan kelgan qo‘ng‘iroq so‘rovlari (bron formasi) — admin panelidagi “Xabarlar” bo‘limi uchun.
 
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const dataFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'messages.json')
+import { readJson, writeJson } from './store.js'
 const RATE_WINDOW_MS = 15 * 60 * 1000
 const RATE_LIMIT = 5
 const received = new Map()
@@ -15,20 +11,15 @@ let cache = null
 async function load() {
   if (cache) return cache
 
-  try {
-    const parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'))
-    const list = Array.isArray(parsed) ? parsed : parsed?.messages
-    cache = Array.isArray(list) ? list.filter((item) => item?.id) : []
-  } catch {
-    cache = []
-  }
+  const parsed = await readJson('messages', null)
+  const list = Array.isArray(parsed) ? parsed : parsed?.messages
+  cache = Array.isArray(list) ? list.filter((item) => item?.id) : []
 
   return cache
 }
 
 async function save() {
-  await fs.mkdir(path.dirname(dataFile), { recursive: true })
-  await fs.writeFile(dataFile, JSON.stringify({ messages: cache }, null, 2), 'utf8')
+  await writeJson('messages', { messages: cache })
 }
 
 /** Bir manzildan spam bo‘lmasin: 15 daqiqada 5 ta so‘rov. Qolgan sekundni qaytaradi. */

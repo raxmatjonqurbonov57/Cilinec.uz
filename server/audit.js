@@ -2,30 +2,21 @@
 // Faqat OWNER (va bloklangan xabarlar bo‘yicha superadmin) ko‘radi.
 
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const dataFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'audit.json')
+import { readJson, writeJson } from './store.js'
 const MAX_EVENTS = 800
 
 let cache = null
 
 async function save() {
-  await fs.mkdir(path.dirname(dataFile), { recursive: true })
-  await fs.writeFile(dataFile, JSON.stringify({ events: cache }, null, 2), 'utf8')
+  await writeJson('audit', { events: cache })
 }
 
 async function load() {
   if (cache) return cache
 
-  try {
-    const parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'))
-    const list = Array.isArray(parsed) ? parsed : parsed?.events
-    cache = Array.isArray(list) ? list.filter((event) => event?.id && event?.type) : []
-  } catch {
-    cache = []
-  }
+  const parsed = await readJson('audit', null)
+  const list = Array.isArray(parsed) ? parsed : parsed?.events
+  cache = Array.isArray(list) ? list.filter((event) => event?.id && event?.type) : []
 
   return cache
 }

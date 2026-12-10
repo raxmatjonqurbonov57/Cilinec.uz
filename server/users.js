@@ -1,9 +1,5 @@
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const dataFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'users.json')
+import { readJson, writeJson } from './store.js'
 const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i
 
@@ -21,24 +17,19 @@ export const PASSWORD_RULES = {
 let cache = null
 
 async function save() {
-  await fs.mkdir(path.dirname(dataFile), { recursive: true })
-  await fs.writeFile(dataFile, JSON.stringify({ users: cache }, null, 2), 'utf8')
+  await writeJson('users', { users: cache })
 }
 
 async function load() {
   if (cache) return cache
 
-  try {
-    const parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'))
-    const list = Array.isArray(parsed) ? parsed : parsed?.users
-    cache = Array.isArray(list)
-      ? list
-          .filter((user) => user?.id && user?.username)
-          .map((user) => ({ ...user, status: user.status === 'pending' ? 'pending' : 'active' }))
-      : []
-  } catch {
-    cache = []
-  }
+  const parsed = await readJson('users', null)
+  const list = Array.isArray(parsed) ? parsed : parsed?.users
+  cache = Array.isArray(list)
+    ? list
+        .filter((user) => user?.id && user?.username)
+        .map((user) => ({ ...user, status: user.status === 'pending' ? 'pending' : 'active' }))
+    : []
 
   return cache
 }

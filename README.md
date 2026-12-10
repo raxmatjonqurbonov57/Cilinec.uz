@@ -36,13 +36,21 @@ npm start       # dist/ va API'ni bitta processda beradi
 4. **Environment** bo‘limiga `.env` dagi kalitlarni qo‘shing:
    `GEMINI_API_KEY`, `GEMINI_MODEL` (ixtiyoriy), `MISTRAL_API_KEY` (ixtiyoriy),
    `OWNER_USERNAME`, `OWNER_PASSWORD`, `OWNER_SECRET`,
-   `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (ixtiyoriy).
+   `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (ixtiyoriy),
+   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (doimiy saqlash uchun, pastga qarang).
 5. Deploy tugagach sayt `https://<servis-nomi>.onrender.com` da ochiladi.
 
 `render.yaml` fayli shu sozlamalarni avtomatik taklif qiladi (Blueprint).
 
-### Muhim eslatma
+### Ma’lumotlarni doimiy saqlash (Turso)
 
-`data/` papkasidagi JSON fayllar (akkauntlar, bronlar, chatlar) Render'ning vaqtinchalik diskida saqlanadi:
-qayta deploy yoki uzoq tanaffusdan keyin ular boshlang‘ich holatga qaytadi.
-Doimiy saqlash kerak bo‘lsa, `data/`ni Render Disk yoki tashqi bazaga ko‘chirish kerak.
+`TURSO_DATABASE_URL` va `TURSO_AUTH_TOKEN` berilsa, akkauntlar, bronlar, chatlar va
+jurnal Turso (libSQL) bazasida saqlanadi — qayta deploy yoki servis uxlaganda yo‘qolmaydi.
+Bu ikki o‘zgaruvchi berilmasa, loyiha avvalgidek `data/` papkasidagi JSON fayllarda ishlaydi (dev uchun qulay).
+
+1. https://turso.tech da bepul akkaunt oching (karta kerak emas).
+2. `turso db create cilinic` — baza yaratadi.
+3. `turso db show cilinic --url` — `libsql://...` manzilni beradi.
+4. `turso db tokens create cilinic` — token beradi.
+5. Ikkala qiymatni Render → Environment bo‘limiga `TURSO_DATABASE_URL` va `TURSO_AUTH_TOKEN` sifatida qo‘shing.
+6. Redeploy qiling. `npm start` logida `[store] Turso` xabari chiqadi.

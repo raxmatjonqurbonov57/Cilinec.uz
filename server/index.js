@@ -12,6 +12,7 @@ import { askAi, geminiStatus, saveGeminiKey } from './gemini.js'
 import { blockKey, blockedKeyMinutes, keyOf, screenSignup } from './guard-ai.js'
 import { PER_MINUTE_LIMIT, consumeAdvisorQuota } from './ratelimit.js'
 import { saveSmtpPassword, sendVerificationCode, smtpStatus } from './mailer.js'
+import { StoreError, checkDatabase, usingDatabase } from './store.js'
 import { addMessage, bookingWaitSeconds, listMessages, removeMessage } from './messages.js'
 import { addAudit, listAudit } from './audit.js'
 import { addThreadMessage, createThread, getThread, listThreads } from './threads.js'
@@ -759,6 +760,7 @@ app.post('/api/admin/doctors', requireAuth, requireRole('superadmin', 'admin'), 
   try {
     res.status(201).json({ doctor: await addDoctor(req.body) })
   } catch (error) {
+    if (error instanceof StoreError) throw error
     res.status(400).json({ error: error.message })
   }
 })
@@ -796,6 +798,7 @@ app.post('/api/booking', async (req, res) => {
     })
     res.status(201).json({ ok: true, message })
   } catch (error) {
+    if (error instanceof StoreError) throw error
     res.status(400).json({ error: error.message })
   }
 })
@@ -1161,6 +1164,11 @@ app.use((error, _req, res, _next) => {
     res.status(400).json({ error: 'So‘rov formati noto‘g‘ri.' })
     return
   }
+  if (error instanceof StoreError) {
+    console.error('[store] XATO:', error.message)
+    res.status(503).json({ error: 'Ma’lumotlar bazasi bilan aloqa yo‘q. Keyinroq qayta urinib ko‘ring.' })
+    return
+  }
   console.error('[server]', error?.message)
   res.status(500).json({ error: 'Server xatosi.' })
 })
@@ -1206,6 +1214,18 @@ if (ownerPassword) {
 // Render konteyner ichida 0.0.0.0 bo‘lmasa tashqi so‘rov yetib kelmaydi.
 const host = process.env.HOST?.trim() || (isProd ? '0.0.0.0' : '127.0.0.1')
 
-app.listen(port, host, () => {
+app.listen(port, host, async () => {
   console.log(`Cilinic.uz → http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`)
+  console.log(`[store] ma’lumot manbasi: ${usingDatabase ? 'Turso (doimiy)' : 'lokal data/ fayllar'}`)
+
+  // Baza rejimida ulanishni tekshiramiz: xato jurnalda aniq ko‘rinsin.
+  // Port darhol ochiladi, tekshiruv orqa fonda ketadi.
+  if (usingDatabase) {
+    checkDatabase()
+      .then(() => console.log('[store] Turso bazasiga ulandi — ma’lumotlar doimiy saqlanadi.'))
+      .catch((error) => {
+        console.error(`[store] XATO: ${error.message}`)
+        console.error('[store] Ma’lumotlar saqlanmaydi. TURSO_DATABASE_URL va TURSO_AUTH_TOKEN ni tekshiring.')
+      })
+  }
 })
